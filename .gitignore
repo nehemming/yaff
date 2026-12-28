@@ -1,2 +1,7 @@
-.dist
-.artifacts
+.DS_Store
+.idea/
+.vscode/
+.claude/
+*.out
+*.prof
+*.test
