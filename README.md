@@ -442,7 +442,7 @@ your own machine.
 | `make vuln` | A scan for known vulnerabilities |
 
 GitHub Actions runs the tests on Linux amd64, Linux arm64 and Windows for every pull request.
-See [CONTRIBUTING.md](CONTRIBUTING.md) to make a change.
+To report a bug or suggest a change, [open an issue](https://github.com/nehemming/yaff/issues).
 
 The API changed completely after v0.2.0. Programs that use the older one can stay on that
 version. [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.

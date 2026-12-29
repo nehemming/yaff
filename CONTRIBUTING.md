@@ -1,7 +1,8 @@
 # Contributing
 
-Bug reports and pull requests are welcome. For anything larger than a small fix, open an
-issue first so the approach can be agreed.
+Bug reports and ideas are welcome: [open an issue](https://github.com/nehemming/yaff/issues).
+Pull requests are open to the maintainer only, so please describe the change you would like in
+an issue. The rest of this page is for the maintainer.
 
 ## Making a change
 
@@ -29,5 +30,4 @@ issue first so the approach can be agreed.
 
 ## Security problems
 
-Do not open a public issue. Use "Report a vulnerability" on the repository's Security tab,
-or email the author at the address in the commit history.
+Do not open a public issue. See [SECURITY.md](SECURITY.md).
