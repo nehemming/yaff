@@ -1,6 +1,7 @@
 package yaff
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 	"unicode"
@@ -55,8 +56,34 @@ func isUnsafe(r rune, size int) bool {
 	}
 }
 
-// escapeMarkdown returns s as Markdown text that shows s and nothing else: no
-// extra table cells, HTML, links, images or styling.
+// escapeJSON returns the JSON document doc with every unsafe character that
+// encoding/json leaves as it is written as a \u escape. Those characters can only
+// be inside a string, so the document still holds the same data.
+func escapeJSON(doc []byte) []byte {
+	var out []byte // nil until something needs an escape
+	start := 0
+	for i := 0; i < len(doc); {
+		if doc[i] < 0x7f { // encoding/json has escaped the controls below a space
+			i++
+			continue
+		}
+		r, size := utf8.DecodeRune(doc[i:])
+		if isUnsafe(r, size) {
+			out = append(out, doc[start:i]...)
+			out = fmt.Appendf(out, `\u%04x`, r) // none is above U+FFFF
+			start = i + size
+		}
+		i += size
+	}
+	if start == 0 {
+		return doc
+	}
+	return append(out, doc[start:]...)
+}
+
+// escapeMarkdown returns s as Markdown text that shows s without markup: no
+// extra table cells, HTML, images or styling. A bare web address can still
+// become a link.
 func escapeMarkdown(s string) string {
 	const markup = "\\`*[]<>|!&~#_"
 	s = visible(s)

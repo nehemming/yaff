@@ -86,5 +86,6 @@
 // text-direction overrides as escapes such as \n and \x1b, so data cannot drive
 // the terminal or forge a row. Markdown also escapes markup. CSV removes the
 // leading characters that make a spreadsheet run a cell as a formula, see
-// [FormatCSV]. HTML escapes markup, and keeps line breaks. JSON is encoded by encoding/json.
+// [FormatCSV]. HTML escapes markup, and keeps line breaks. JSON writes the same
+// characters as \u escapes, which leaves its data unchanged.
 package yaff
