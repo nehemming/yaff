@@ -20,7 +20,10 @@ issue first so the approach can be agreed.
 - **Treat all data as untrusted.** Text that reaches a terminal goes through `visible`, and
   text that reaches a spreadsheet goes through `csvText`. A new format needs the same care
   and a check in `FuzzWrite`.
-- Exported names need doc comments. A change in behavior needs a README update.
+- Exported names need doc comments. A change in behavior needs a README update and a line in
+  `CHANGELOG.md`.
+- Pull request titles follow [Conventional Commits](https://www.conventionalcommits.org), as in
+  `fix: keep the last column`. Pull requests are squashed, and the title becomes the commit.
 - The golangci-lint version is set in both `Makefile` and `.github/workflows/ci.yml`. Change
   them together.
 

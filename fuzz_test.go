@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -17,7 +18,7 @@ import (
 func FuzzWrite(f *testing.F) {
 	for _, seed := range []string{
 		`[{"a":1,"b":"x\ny"},{"b":[1,[2,null]],"c":{"d":"\u001b[2J"}}]`,
-		`{"=1+1":"@x","|":"a|b\\"}`, `[1,"two",null,[3],{}]`, `"\u202e"`, `null`, `[[]]`, `{"":""}`, `{bad`,
+		`{"=1+1":"@x","|":"a|b\\"}`, "[\"\u009b2J\\u202e\x9b\"]", `[1,"two",null,[3],{}]`, `"\u202e"`, `null`, `[[]]`, `{"":""}`, `{bad`,
 		`{"a":1}{"a":2}`,
 	} {
 		f.Add([]byte(seed), 20)
@@ -36,7 +37,7 @@ func FuzzWrite(f *testing.F) {
 			}
 			out[format] = buf.String()
 		}
-		for _, format := range []Format{FormatTable, FormatPlain, FormatMarkdown, FormatHTML} {
+		for _, format := range []Format{FormatTable, FormatJSON, FormatCompact, FormatPlain, FormatMarkdown, FormatHTML} {
 			for _, r := range out[format] {
 				isBreak := r == '\n' || r == '\t' || r == '\r' && format == FormatHTML
 				if !isBreak && (unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)) {
@@ -46,6 +47,16 @@ func FuzzWrite(f *testing.F) {
 		}
 		if !json.Valid([]byte(out[FormatJSON])) || !json.Valid([]byte(out[FormatCompact])) {
 			t.Fatal("JSON output is not JSON")
+		}
+		if valid && len(doc) > 0 {
+			want, err := decodeJSON(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := decodeJSON([]byte(out[FormatJSON]))
+			if err != nil || !reflect.DeepEqual(got, want) {
+				t.Fatalf("JSON output holds %v, want %v (%v)", got, want, err)
+			}
 		}
 
 		headers, rows, err := extractRows(doc)

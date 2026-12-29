@@ -100,6 +100,10 @@ func TestCellText_Errors(t *testing.T) {
 	type self *self
 	var loop self
 	loop = &loop
+	var array [2]any
+	array[0], array[1] = &array, &array
+	var boxed any
+	boxed = [1]any{&boxed} // an array that has no address of its own
 
 	for name, tc := range map[string]struct {
 		v    any
@@ -107,6 +111,8 @@ func TestCellText_Errors(t *testing.T) {
 	}{
 		"list in itself":    {list, errCycle},
 		"pointer to itself": {loop, errCycle},
+		"array in itself":   {&array, errCycle},
+		"boxed array":       {boxed, errCycle},
 		"map in itself":     {dict, nil},
 		"channel":           {make(chan int), nil},
 		"function":          {func() {}, nil},
@@ -141,5 +147,16 @@ func TestCellText_DeepNesting(t *testing.T) {
 	}
 	if got, err := cellText(reflect.ValueOf(v)); err != nil || got != "7" {
 		t.Errorf("got %q, %v", got, err)
+	}
+}
+
+// An array has the address of its first element, but does not contain itself.
+func TestCellText_NestedArrays(t *testing.T) {
+	number := 7
+	inner := [1]*int{&number}
+	outer := [2]any{&inner, &inner}
+	got, err := cellText(reflect.ValueOf(&outer))
+	if err != nil || got != "7; 7" {
+		t.Errorf("got %q, %v; want 7; 7", got, err)
 	}
 }

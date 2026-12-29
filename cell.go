@@ -74,15 +74,19 @@ func (b *cellBuffer) flush() {
 	b.text, b.pending = b.text[:0], b.pending[:0]
 }
 
-// sliceID identifies a slice while its elements are being written.
-type sliceID struct {
+// listID identifies a list while its elements are being written: a slice, or an
+// array by the pointer that led to it. The type tells an array from its first
+// element, which has the same address.
+type listID struct {
+	typ    reflect.Type
 	data   uintptr
 	length int
 }
 
-// appendCell appends the text of rv to dst. The active set holds the slices that
+// appendCell appends the text of rv to dst. The active set holds the lists that
 // rv is inside, to stop at one that contains itself.
-func appendCell(dst []byte, rv reflect.Value, active map[sliceID]bool) ([]byte, error) {
+func appendCell(dst []byte, rv reflect.Value, active map[listID]bool) ([]byte, error) {
+	var pointer reflect.Value // the last one followed
 	// Look for a text method at each pointer, since many types, such as big.Int
 	// and url.URL, have theirs on the pointer.
 	for range maxPointers {
@@ -94,7 +98,15 @@ func appendCell(dst []byte, rv reflect.Value, active map[sliceID]bool) ([]byte, 
 			return text, err
 		}
 		if !isRef {
+			// An array can only contain itself through a pointer.
+			if rv.Kind() == reflect.Array && pointer.IsValid() {
+				id := listID{typ: pointer.Type(), data: pointer.Pointer()}
+				return appendTracked(dst, rv, id, active)
+			}
 			return appendKind(dst, rv, active)
+		}
+		if rv.Kind() == reflect.Pointer {
+			pointer = rv
 		}
 		rv = rv.Elem()
 	}
@@ -138,7 +150,7 @@ func appendMethodText(dst []byte, rv reflect.Value) ([]byte, bool, error) {
 }
 
 // appendKind appends the text of a value that has no text method of its own.
-func appendKind(dst []byte, rv reflect.Value, active map[sliceID]bool) ([]byte, error) {
+func appendKind(dst []byte, rv reflect.Value, active map[listID]bool) ([]byte, error) {
 	switch rv.Kind() {
 	case reflect.String:
 		return append(dst, rv.String()...), nil
@@ -176,30 +188,35 @@ func appendFloat(dst []byte, f float64, bits int) []byte {
 	return strconv.AppendFloat(dst, f, format, -1, bits)
 }
 
-func appendSlice(dst []byte, rv reflect.Value, active map[sliceID]bool) ([]byte, error) {
+func appendSlice(dst []byte, rv reflect.Value, active map[listID]bool) ([]byte, error) {
 	if rv.Type().Elem().Kind() == reflect.Uint8 {
 		return base64.StdEncoding.AppendEncode(dst, rv.Bytes()), nil
 	}
 	if rv.Len() == 0 {
 		return dst, nil
 	}
-	// Only a slice whose elements can hold another slice can contain itself.
+	return appendTracked(dst, rv, listID{typ: rv.Type(), data: rv.Pointer(), length: rv.Len()}, active)
+}
+
+// appendTracked appends the elements of the list rv, unless it is already being
+// written.
+func appendTracked(dst []byte, rv reflect.Value, id listID, active map[listID]bool) ([]byte, error) {
+	// Only a list whose elements can hold another list can contain itself.
 	if isPredeclared(rv.Type().Elem()) {
 		return appendList(dst, rv, active)
 	}
-	id := sliceID{data: rv.Pointer(), length: rv.Len()}
 	if active[id] {
 		return dst, errCycle
 	}
 	if active == nil {
-		active = make(map[sliceID]bool)
+		active = make(map[listID]bool)
 	}
 	active[id] = true
 	defer delete(active, id)
 	return appendList(dst, rv, active)
 }
 
-func appendList(dst []byte, rv reflect.Value, active map[sliceID]bool) ([]byte, error) {
+func appendList(dst []byte, rv reflect.Value, active map[listID]bool) ([]byte, error) {
 	var err error
 	for i := range rv.Len() {
 		if i > 0 {

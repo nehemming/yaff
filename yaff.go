@@ -28,7 +28,8 @@ const (
 	// See [Writer.MaxWidth].
 	FormatTable
 
-	// FormatJSON is indented JSON.
+	// FormatJSON is indented JSON. Characters that could change how a terminal
+	// shows it are written as \u escapes, which stand for the same data.
 	FormatJSON
 
 	// FormatCSV is RFC 4180 CSV with a header row.
@@ -137,7 +138,8 @@ func Write(w io.Writer, format Format, v any) error {
 type Writer struct {
 	// MaxWidth is the widest a [FormatTable] line should be, in terminal columns.
 	// Zero means the terminal's width, or 80 when the output is not a terminal.
-	// A negative value means no limit.
+	// A negative value means no limit. Every row is then as wide as the longest
+	// cells, so one long cell in untrusted data can make the output huge.
 	//
 	// The widest column is shortened first, and shortened cells end in "…". No
 	// column goes below 3, and the first column, which usually names the row,
@@ -201,12 +203,23 @@ func (wr *Writer) writeRows(w io.Writer, format Format, headers []string, rows [
 
 // writeJSON writes v as one JSON document followed by a newline.
 func writeJSON(w io.Writer, v any, indent string) error {
-	enc := json.NewEncoder(w)
+	enc := json.NewEncoder(jsonWriter{w})
 	enc.SetIndent("", indent)
 	if err := enc.Encode(jsonValue(v)); err != nil {
 		return fmt.Errorf("yaff: writing JSON: %w", err)
 	}
 	return nil
+}
+
+// jsonWriter escapes what a json.Encoder writes. The encoder writes a whole
+// document at once, so no character is split between two calls.
+type jsonWriter struct{ w io.Writer }
+
+func (j jsonWriter) Write(doc []byte) (int, error) {
+	if _, err := j.w.Write(escapeJSON(doc)); err != nil {
+		return 0, err //nolint:wrapcheck // writeJSON wraps it
+	}
+	return len(doc), nil
 }
 
 // jsonValue adjusts the two values encoding/json would write unhelpfully: a nil

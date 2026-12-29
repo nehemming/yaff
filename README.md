@@ -1,5 +1,10 @@
 # yaff
 
+[![Build](https://github.com/nehemming/yaff/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nehemming/yaff/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/nehemming/yaff.svg)](https://pkg.go.dev/github.com/nehemming/yaff)
+[![codecov](https://codecov.io/gh/nehemming/yaff/branch/main/graph/badge.svg)](https://codecov.io/gh/nehemming/yaff)
+[![License](https://img.shields.io/github/license/nehemming/yaff)](https://github.com/nehemming/yaff/blob/main/LICENSE)
+
 Yet another flexible formatter: a small Go package that writes your values as a table,
 JSON, CSV, tab-separated text, Markdown or HTML.
 
@@ -400,7 +405,8 @@ test for it.
 
 - **Terminals.** Tables, plain text and Markdown show control characters, line breaks and
   text-direction overrides as escapes such as `\n` and `\x1b`. Data cannot send commands to
-  the terminal or fake an extra row.
+  the terminal or fake an extra row. JSON writes the same characters as `\u` escapes, so a
+  program that reads it still gets the original text.
 - **Spreadsheets.** CSV cells lose a leading `=` or `@`. They lose a leading `+` or `-` only
   if the rest could be a harmful formula, so `-5`, `+44 (0)20` and `-Fund` are kept. This
   assumes the file is opened with commas as the separator. A spreadsheet told to split on
@@ -410,7 +416,9 @@ test for it.
 - **Web pages.** HTML escapes every cell, column name and class name.
 - **Memory.** Rows that share almost no columns are refused with `ErrTooSparse`, because a
   small JSON document could otherwise become a huge table. yaff holds all the rows in
-  memory, so limit the size of the input yourself.
+  memory, so limit the size of the input yourself. The output can still be about 100 times
+  larger than the input. With a negative `MaxWidth` it can be far larger, because every row
+  is as wide as the longest cell: keep a limit when the data is untrusted.
 - **Hidden fields.** The row formats read a row's exported fields and do not call its
   `MarshalJSON`. Use `json:"-"` to hide a field.
 
@@ -437,7 +445,7 @@ GitHub Actions runs the tests on Linux amd64, Linux arm64 and Windows for every 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to make a change.
 
 The API changed completely after v0.2.0. Programs that use the older one can stay on that
-version.
+version. [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
 
 ## License
 
